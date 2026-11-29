@@ -6,7 +6,7 @@ Projekt demonstracyjny do zarządzania środowiskami w AWS za pomocą Terraform.
 
 Konfiguracja w `terraform/` zarządza po jednym bucketcie S3 dla środowisk `dev`, `stage` i `prod`. Każdy bucket ma włączone wersjonowanie oraz blokadę publicznego dostępu. Region to `eu-north-1`, a nazwy bucketów mają postać `environment-control-<środowisko>-t5-15-5712`.
 
-Projekt zawiera konfigurację infrastruktury Terraform, lokalny panel statusu oraz skrypt prób izolacji ról. Podsumowanie zakresu i brakujących elementów znajduje się w [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+Projekt zawiera konfigurację infrastruktury Terraform, lokalny panel statusu oraz testy izolacji, KMS i permission boundary. Stan projektu opisuje [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md), a kolejność pokazu znajduje się w [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
 
 ## Wymagania
 

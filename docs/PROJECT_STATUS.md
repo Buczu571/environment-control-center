@@ -64,11 +64,11 @@ Test KMS sprawdza, czy domyślne szyfrowanie każdego bucketa wskazuje jego kluc
 
 Użytkownik potwierdził pomyślne wykonanie rozszerzonego `scripts/test-isolation.ps1`, obejmującego bucket-level i object-level checks. Wcześniejszy zapisany wynik bucket-level wynosił dziewięć `OK`: trzy dozwolone próby własnego bucketa i sześć oczekiwanych odmów. Test KMS przeszedł próbę własnego klucza, dwie odmowy dla każdej roli oraz kontrolę szyfrowania bucketów.
 
-## Brakujące elementy względem tematu
+## Status względem tematu
 
-1. **DevSecOps:** workflow, skany, OIDC, artefakt oraz promocja tego samego ZIP-a przez wszystkie buckety zostały uruchomione pomyślnie. Run `46292833476` zakończył joby build/scan, dev, stage i prod sukcesem; GitHub zarejestrował akceptacje stage i prod. W S3 obiekty trafiają pod unikalny klucz zawierający commit i ID uruchomienia.
-2. **Test permission boundary:** `scripts/test-permission-boundary.ps1` pobiera bieżącą boundary z IAM i symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`. Potwierdzony wynik dla `dev`, `stage`, `prod`: sama symulowana polityka zwraca `allowed`, a po dołączeniu boundary `implicitDeny`, `AllowedByPermissionsBoundary=False` — wszystkie trzy wyniki `OK`. Symulacja nie zmienia ról i nie kasuje obiektów. Wcześniejsza próba symulacji ról zwróciła `explicitDeny` bez informacji o boundary, dlatego test został odizolowany od SCP przez symulację custom policy z aktualnym dokumentem boundary.
-3. **Zdalny stan Terraform:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej potrzebny jest zdalny backend z blokadą oraz kopią zapasową stanu.
+1. **DevSecOps — ukończone:** workflow, skany, OIDC, artefakt oraz promocja tego samego ZIP-a przez wszystkie buckety zostały uruchomione pomyślnie. Run `46292833476` zakończył joby build/scan, dev, stage i prod sukcesem; GitHub zarejestrował akceptacje stage i prod. W S3 obiekty trafiają pod unikalny klucz zawierający commit i ID uruchomienia.
+2. **Test permission boundary — ukończony:** `scripts/test-permission-boundary.ps1` pobiera bieżącą boundary z IAM i symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`. Potwierdzony wynik dla `dev`, `stage`, `prod`: sama symulowana polityka zwraca `allowed`, a po dołączeniu boundary `implicitDeny`, `AllowedByPermissionsBoundary=False` — wszystkie trzy wyniki `OK`. Symulacja nie zmienia ról i nie kasuje obiektów.
+3. **Stan Terraform — ulepszenie opcjonalne:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej przyda się zdalny backend z blokadą i kopią zapasową stanu; nie jest to wymagane do demonstracji izolacji.
 
 ## Monitoring AWS
 
