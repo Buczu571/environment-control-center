@@ -61,7 +61,7 @@ Test permission boundary uruchom osobnym poleceniem:
 .\scripts\test-permission-boundary.ps1
 ```
 
-Test używa IAM Policy Simulator. Dla każdej roli najpierw symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`, a następnie sprawdza, czy przypięta permission boundary nadal odrzuca tę akcję. Symulacja nie dodaje polityki do roli i nie wykonuje kasowania. Profil AWS musi mieć `iam:SimulateCustomPolicy` oraz `iam:SimulatePrincipalPolicy`; ograniczenie SCP może blokować symulator.
+Test pobiera aktualną permission boundary przypiętą do roli i używa IAM Policy Simulator. Najpierw symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`, a następnie sprawdza, czy ta sama polityka jest ograniczana przez permission boundary. Symulacja nie dodaje polityki do roli i nie wykonuje kasowania. Profil AWS potrzebuje `iam:GetRole`, `iam:GetPolicy`, `iam:GetPolicyVersion` oraz `iam:SimulateCustomPolicy`.
 
 Testy KMS oraz domyślnego szyfrowania bucketów uruchom poleceniem:
 

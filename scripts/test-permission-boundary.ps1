@@ -33,27 +33,56 @@ function Invoke-AwsProbe([string[]]$Arguments) {
   }
 }
 
-$accountProbe = Invoke-AwsProbe @(
-  "sts", "get-caller-identity", "--profile", $Profile, "--region", $Region,
-  "--query", "Account", "--output", "text"
-)
-if ($accountProbe.ExitCode -ne 0) {
-  throw "Could not get the AWS account ID for profile $Profile. $($accountProbe.Output.Trim())"
-}
-$accountId = $accountProbe.Output.Trim()
+function Invoke-IamJson([string[]]$Arguments) {
+  $probe = Invoke-AwsProbe $Arguments
+  if ($probe.ExitCode -ne 0) {
+    throw "AWS CLI request failed. $($probe.Output.Trim())"
+  }
 
+  return ($probe.Output | ConvertFrom-Json)
+}
+
+$account = Invoke-IamJson @(
+  "sts", "get-caller-identity", "--profile", $Profile, "--region", $Region,
+  "--query", "Account", "--output", "json"
+)
+$accountId = [string]$account
 $tempFile = [System.IO.Path]::GetTempFileName()
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+
 try {
   foreach ($environment in $environments) {
-    $roleArn = "arn:aws:iam::${accountId}:role/environment-control-${environment}-role"
+    $roleName = "environment-control-${environment}-role"
     $bucket = "environment-control-${environment}-t5-15-5712"
     $objectArn = "arn:aws:s3:::${bucket}/permission-boundary-test-object"
 
-    # Simulate an extra identity policy that grants DeleteObject. The custom
-    # simulation must allow it; the real role simulation must still deny it
-    # because the attached permission boundary does not allow DeleteObject.
-    $simulatedPolicy = [ordered]@{
+    $role = Invoke-IamJson @(
+      "iam", "get-role", "--role-name", $roleName, "--profile", $Profile, "--region", $Region,
+      "--output", "json"
+    )
+    $boundaryArn = [string]$role.Role.PermissionsBoundary.PermissionsBoundaryArn
+    if ([string]::IsNullOrWhiteSpace($boundaryArn)) {
+      throw "Role $roleName has no attached permissions boundary."
+    }
+
+    $boundaryMetadata = Invoke-IamJson @(
+      "iam", "get-policy", "--policy-arn", $boundaryArn, "--profile", $Profile, "--region", $Region,
+      "--query", "Policy.DefaultVersionId", "--output", "json"
+    )
+    $boundaryVersion = [string]$boundaryMetadata
+    $boundaryResponse = Invoke-IamJson @(
+      "iam", "get-policy-version", "--policy-arn", $boundaryArn, "--version-id", $boundaryVersion,
+      "--profile", $Profile, "--region", $Region, "--query", "PolicyVersion.Document", "--output", "json"
+    )
+    $boundaryDocument = $boundaryResponse
+    if ($boundaryResponse -is [string]) {
+      $boundaryDocument = $boundaryResponse | ConvertFrom-Json
+    }
+    $boundaryPolicyJson = $boundaryDocument | ConvertTo-Json -Depth 20 -Compress
+
+    # This simulated identity policy grants DeleteObject only for the matching
+    # environment. It is never attached to the real role.
+    $simulatedIdentityPolicy = [ordered]@{
       Version   = "2012-10-17"
       Statement = @(
         [ordered]@{
@@ -65,43 +94,36 @@ try {
     } | ConvertTo-Json -Depth 8 -Compress
 
     $simulationRequest = [ordered]@{
-      PolicyInputList = @($simulatedPolicy)
+      PolicyInputList = @($simulatedIdentityPolicy)
       ActionNames     = @("s3:DeleteObject")
       ResourceArns    = @($objectArn)
     }
 
     $simulationJson = $simulationRequest | ConvertTo-Json -Depth 8 -Compress
     [System.IO.File]::WriteAllText($tempFile, $simulationJson, $utf8NoBom)
-    $customProbe = Invoke-AwsProbe @(
+    $withoutBoundary = Invoke-IamJson @(
       "iam", "simulate-custom-policy", "--profile", $Profile, "--region", $Region,
       "--cli-input-json", "file://$tempFile", "--output", "json"
     )
-    if ($customProbe.ExitCode -ne 0) {
-      throw "Custom policy simulation failed for $environment. $($customProbe.Output.Trim())"
-    }
-    $customResult = ($customProbe.Output | ConvertFrom-Json).EvaluationResults[0]
+    $unboundedResult = $withoutBoundary.EvaluationResults[0]
 
-    $simulationRequest.PolicySourceArn = $roleArn
-    $simulationJson = $simulationRequest | ConvertTo-Json -Depth 8 -Compress
+    $simulationRequest.PermissionsBoundaryPolicyInputList = @($boundaryPolicyJson)
+    $simulationJson = $simulationRequest | ConvertTo-Json -Depth 20 -Compress
     [System.IO.File]::WriteAllText($tempFile, $simulationJson, $utf8NoBom)
-    $principalProbe = Invoke-AwsProbe @(
-      "iam", "simulate-principal-policy", "--profile", $Profile, "--region", $Region,
+    $withBoundary = Invoke-IamJson @(
+      "iam", "simulate-custom-policy", "--profile", $Profile, "--region", $Region,
       "--cli-input-json", "file://$tempFile", "--output", "json"
     )
-    if ($principalProbe.ExitCode -ne 0) {
-      throw "Principal policy simulation failed for $environment. $($principalProbe.Output.Trim())"
-    }
-    $principalResult = ($principalProbe.Output | ConvertFrom-Json).EvaluationResults[0]
-    $boundaryDenied = $null -ne $principalResult.PermissionsBoundaryDecisionDetail -and
-      $principalResult.PermissionsBoundaryDecisionDetail.AllowedByPermissionsBoundary -eq $false
-    $passed = $customResult.EvalDecision -eq "allowed" -and
-      $principalResult.EvalDecision -ne "allowed" -and $boundaryDenied
+    $boundedResult = $withBoundary.EvaluationResults[0]
+    $boundaryAllows = $boundedResult.PermissionsBoundaryDecisionDetail.AllowedByPermissionsBoundary
+    $passed = $unboundedResult.EvalDecision -eq "allowed" -and
+      $boundedResult.EvalDecision -ne "allowed" -and
+      $null -ne $boundaryAllows -and $boundaryAllows -eq $false
 
     $status = if ($passed) { "OK" } else { "FAIL" }
     $color = if ($passed) { "Green" } else { "Red" }
-    Write-Host ("{0,-6} simulated extra policy: {1,-12} role with boundary: {2,-14} boundary allows: {3} [{4}]" -f `
-      $environment, $customResult.EvalDecision, $principalResult.EvalDecision,
-      $principalResult.PermissionsBoundaryDecisionDetail.AllowedByPermissionsBoundary, $status) -ForegroundColor $color
+    Write-Host ("{0,-6} simulated policy: {1,-12} with live boundary: {2,-14} boundary allows: {3} [{4}]" -f `
+      $environment, $unboundedResult.EvalDecision, $boundedResult.EvalDecision, $boundaryAllows, $status) -ForegroundColor $color
   }
 }
 finally {

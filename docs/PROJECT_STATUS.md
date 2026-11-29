@@ -58,7 +58,7 @@ Skrypt pobiera numer konta przez AWS CLI, a następnie dla każdej z trzech ról
 | `stage` | dozwolone | oczekiwane `AccessDenied` |
 | `prod` | dozwolone | oczekiwane `AccessDenied` |
 
-`OK` oznacza, że wynik zgadza się z oczekiwaniem. Skrypt nie zapisuje ani nie usuwa obiektów. Po sprawdzeniu bucketów wyszukuje klucz pod prefiksem `releases/` we własnym buckecie i używa `head-object` do testu dostępu do tego samego klucza we wszystkich trzech bucketach. `HeadObject` wymaga `s3:GetObject`, więc test potwierdza dostęp do obiektu bez tworzenia zmian w S3. Gdy brak artefaktu `releases/`, część obiektowa zostaje pominięta. Na końcu skrypt przywraca wcześniejsze zmienne środowiskowe AWS. Test nie dowodzi jeszcze osobno ograniczeń permission boundary.
+`OK` oznacza, że wynik zgadza się z oczekiwaniem. Skrypt nie zapisuje ani nie usuwa obiektów. Po sprawdzeniu bucketów wyszukuje klucz pod prefiksem `releases/` we własnym buckecie i używa `head-object` do testu dostępu do tego samego klucza we wszystkich trzech bucketach. `HeadObject` wymaga `s3:GetObject`, więc test potwierdza dostęp do obiektu bez tworzenia zmian w S3. Gdy brak artefaktu `releases/`, część obiektowa zostaje pominięta. Na końcu skrypt przywraca wcześniejsze zmienne środowiskowe AWS.
 
 Test KMS sprawdza, czy domyślne szyfrowanie każdego bucketa wskazuje jego klucz. Następnie przyjmuje role środowiskowe i sprawdza, czy każda może wykonać `GenerateDataKey` i `Decrypt` na własnym kluczu oraz czy dostaje odmowę na pozostałych. Porównuje wynik odszyfrowania z wygenerowanymi danymi testowymi. Tymczasowy plik z ciphertext jest usuwany po wykonaniu testu.
 
@@ -67,7 +67,7 @@ Użytkownik potwierdził pomyślne wykonanie rozszerzonego `scripts/test-isolati
 ## Brakujące elementy względem tematu
 
 1. **DevSecOps:** workflow, skany, OIDC, artefakt oraz promocja tego samego ZIP-a przez wszystkie buckety zostały uruchomione pomyślnie. Run `46292833476` zakończył joby build/scan, dev, stage i prod sukcesem; GitHub zarejestrował akceptacje stage i prod. W S3 obiekty trafiają pod unikalny klucz zawierający commit i ID uruchomienia.
-2. **Test permission boundary:** dodano `scripts/test-permission-boundary.ps1`. IAM Policy Simulator sprawdza, czy dodatkowa symulowana zgoda na `s3:DeleteObject` jest odrzucana przez istniejącą permission boundary. Test nie zmienia ról i nie kasuje obiektów; trzeba go jeszcze uruchomić z profilem, który ma `iam:SimulateCustomPolicy` i `iam:SimulatePrincipalPolicy`.
+2. **Test permission boundary:** `scripts/test-permission-boundary.ps1` pobiera bieżącą boundary z IAM i symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`. Potwierdzony wynik dla `dev`, `stage`, `prod`: sama symulowana polityka zwraca `allowed`, a po dołączeniu boundary `implicitDeny`, `AllowedByPermissionsBoundary=False` — wszystkie trzy wyniki `OK`. Symulacja nie zmienia ról i nie kasuje obiektów. Wcześniejsza próba symulacji ról zwróciła `explicitDeny` bez informacji o boundary, dlatego test został odizolowany od SCP przez symulację custom policy z aktualnym dokumentem boundary.
 3. **Zdalny stan Terraform:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej potrzebny jest zdalny backend z blokadą oraz kopią zapasową stanu.
 
 ## Monitoring AWS
