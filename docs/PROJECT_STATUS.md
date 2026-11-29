@@ -66,7 +66,7 @@ Ostatnie testy izolacji S3 zakończyły się dziewięcioma wynikami `OK`: trzy d
 
 ## Brakujące elementy względem tematu
 
-1. **Konfiguracja DevSecOps w GitHub:** workflow, budowanie jednego artefaktu, skany bezpieczeństwa, OIDC i promocja przez trzy buckety są przygotowane w `.github/workflows/devsecops.yml`, `scripts/build-artifact.py` i Terraform. Do uruchomienia brakuje repozytorium GitHub/remote, ustawienia `github_repository`, zatwierdzenia OIDC w IAM oraz skonfigurowania środowisk i reviewerów stage/prod w GitHub. Pipeline nie był uruchamiany.
+1. **Konfiguracja DevSecOps w GitHub:** workflow, budowanie jednego artefaktu, skany bezpieczeństwa, OIDC i promocja przez trzy buckety są przygotowane w `.github/workflows/devsecops.yml`, `scripts/build-artifact.py` i Terraform. Repozytorium `Buczu571/environment-control-center` istnieje, a kod jest opublikowany na `master`; `main`, `dev`, `stage`, `prod` wskazują obecnie na pusty commit początkowy. Workflow buduje z `main`/`master`, a promocję zatwierdzają środowiska GitHub, nie branche. Do uruchomienia brakuje wypchnięcia lokalnych poprawek workflow, skonfigurowania `terraform.tfvars`, wdrożenia trust OIDC w IAM oraz utworzenia środowisk i reviewerów stage/prod w GitHub. Pipeline nie był uruchamiany.
 2. **Rozszerzenie testów granic:** sprawdzić dostęp do obiektów (własny dostęp dozwolony, obcy zabroniony) i osobno wykazać ograniczenie permission boundary.
 3. **Zdalny stan Terraform:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej potrzebny jest zdalny backend z blokadą oraz kopią zapasową stanu.
 

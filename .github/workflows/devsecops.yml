@@ -2,7 +2,7 @@ name: DevSecOps promotion
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
   deploy-dev:
     name: Publish artifact to dev
     needs: build-and-scan
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
     runs-on: ubuntu-latest
     environment: dev
     permissions:
@@ -104,7 +104,7 @@ jobs:
   deploy-stage:
     name: Promote the same artifact to stage
     needs: deploy-dev
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
     runs-on: ubuntu-latest
     environment: stage
     permissions:
@@ -137,7 +137,7 @@ jobs:
   deploy-prod:
     name: Promote the same artifact to prod
     needs: deploy-stage
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
     runs-on: ubuntu-latest
     environment: prod
     permissions:

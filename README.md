@@ -83,21 +83,23 @@ Test z `-Run` wysyła wartość `1` do 12 metryk dashboardów, czeka na stan `AL
 
 ## Pipeline DevSecOps
 
-Workflow `.github/workflows/devsecops.yml` uruchamia się po pushu do `main` lub ręcznie. Bramki sprawdzają format i poprawność Terraform, składnię Pythona oraz skanują repozytorium Trivy pod kątem podatności, sekretów i błędnej konfiguracji o wysokiej lub krytycznej wadze. Po przejściu bramek skrypt `scripts/build-artifact.py` tworzy jeden ZIP aplikacji i jego SHA-256.
+Workflow `.github/workflows/devsecops.yml` uruchamia się po pushu do `main` lub `master` albo ręcznie. Bramki sprawdzają format i poprawność Terraform, składnię Pythona oraz skanują repozytorium Trivy pod kątem podatności, sekretów i błędnej konfiguracji o wysokiej lub krytycznej wadze. Po przejściu bramek skrypt `scripts/build-artifact.py` tworzy jeden ZIP aplikacji i jego SHA-256.
+
+Pipeline używa branchy `main` lub `master` jako źródła kodu. Branch `dev`/`stage`/`prod` nie jest mechanizmem zatwierdzania promocji — tę rolę pełnią osobne środowiska GitHub o nazwach `dev`, `stage`, `prod`, z ochroną ustawioną w GitHub Settings. Utworzone obecnie branche `dev`, `stage`, `prod` bazują na pustym commicie początkowym; projekt znajduje się na `master`.
 
 Kolejne joby pobierają ten sam artefakt GitHub i publikują go pod kluczem `releases/<commit SHA>/<run-id>-<attempt>/application.zip` najpierw do bucketa dev, później stage, a na końcu prod. Każde uruchomienie ma własną ścieżkę, a S3 versioning chroni historię obiektów. Stage i prod powinny wymagać zatwierdzenia w ustawieniach środowisk GitHub. To promocja paczki źródłowej do bucketów S3; obecny backend panelu nadal jest lokalnym serwerem Pythona i pipeline nie wdraża go jako aplikacji działającej w AWS.
 
 ### Konfiguracja wymagana przed pierwszym wdrożeniem
 
-Repozytorium nie ma jeszcze skonfigurowanego remote GitHub. Po utworzeniu/podpięciu repozytorium:
+Repozytorium publiczne `Buczu571/environment-control-center` istnieje. Kod projektu jest na `master`, natomiast domyślny `main` zawiera na razie tylko `.gitattributes`. Workflow obsługuje oba branche. Przed pierwszym wdrożeniem:
 
-1. Skopiuj `terraform/terraform.tfvars.example` jako `terraform/terraform.tfvars` i wpisz `github_repository = "OWNER/REPO"`. Dla repozytorium utworzonego po 15 lipca 2026 r. lub używającego niezmiennego subject claim wpisz też numeryczny `github_owner_id` i `github_repository_id`.
+1. Skopiuj `terraform/terraform.tfvars.example` jako `terraform/terraform.tfvars`. Plik przykładowy zawiera nazwę i numeryczne ID tego repozytorium.
 2. Wykonaj `terraform plan`, sprawdź zmianę trust policy trzech ról środowiskowych i utworzenie dostawcy GitHub OIDC, a następnie `terraform apply`. Jeśli organizacyjna SCP odmówi `iam:CreateOpenIDConnectProvider` albo aktualizacji trust policy, wymagana będzie zmiana SCP przez administratora organizacji.
 3. W GitHub → Settings → Environments utwórz środowiska `dev`, `stage`, `prod`. Dla stage i prod ustaw wymaganych reviewerów.
 4. W każdym środowisku ustaw zmienne (nie sekrety): `AWS_ROLE_ARN` (odpowiedni ARN z `terraform output environment_role_arns`), `AWS_REGION=eu-north-1` i `ARTIFACT_BUCKET` z nazwą odpowiadającego bucketa.
-5. Push do `main` uruchomi pipeline. Job dev wykona publikację automatycznie, stage i prod zatrzymają się do ręcznej akceptacji skonfigurowanej w GitHub.
+5. Push do `main` lub `master` uruchomi bramki budowania i skanowania. Publikacja danego środowiska jest pomijana, dopóki nie ustawisz w nim zmiennych `AWS_ROLE_ARN` i `ARTIFACT_BUCKET`. Stage i prod zatrzymają się do ręcznej akceptacji skonfigurowanej w GitHub.
 
-Połączenie używa GitHub OIDC i nie wymaga długowiecznych kluczy AWS w GitHub. Trust jest ograniczony do repozytorium i nazw środowisk GitHub. Na ten moment workflow i trust OIDC są przygotowane w kodzie, ale pipeline nie może ruszyć, dopóki repozytorium i jego środowiska nie zostaną skonfigurowane. Dostępność wymaganych reviewerów dla prywatnego repozytorium zależy od planu GitHub; GitHub Free/Pro/Team udostępniają tę ochronę tylko repozytoriom publicznym.
+Połączenie używa GitHub OIDC i nie wymaga długowiecznych kluczy AWS w GitHub. Trust jest ograniczony do repozytorium i nazw środowisk GitHub. OIDC i środowiska GitHub nie są jeszcze skonfigurowane, a ostatnie lokalne poprawki workflow nie zostały jeszcze wypchnięte. Dostępność wymaganych reviewerów dla prywatnego repozytorium zależy od planu GitHub; GitHub Free/Pro/Team udostępniają tę ochronę tylko repozytoriom publicznym.
 
 ## Stan Terraform
 

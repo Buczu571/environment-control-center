@@ -1,9 +1,9 @@
 # Set this to the GitHub repository that contains .github/workflows/devsecops.yml.
 # The resulting IAM trust is restricted to this repo and GitHub environments
 # named dev, stage, and prod.
-github_repository = "OWNER/REPO"
+github_repository = "Buczu571/environment-control-center"
 
 # GitHub repositories created after July 15, 2026 use immutable owner/repo IDs
 # in OIDC subject claims. For such a repository, set both IDs as well:
-# github_owner_id     = "123456"
-# github_repository_id = "789012"
+github_owner_id      = "147443670"
+github_repository_id = "1476822415"
