@@ -1,0 +1,31 @@
+# Terraform local working files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+
+# Local variable values may contain account-specific settings or secrets
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+terraform.tfstate.d/
+
+# Credentials and private keys
+.aws/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor and operating system files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+__pycache__/
+*.py[cod]
+dist/

@@ -1,0 +1,168 @@
+name: DevSecOps promotion
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: environment-promotion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-scan:
+    name: Build once and run security gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.1"
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: Validate Terraform configuration
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+
+      - name: Compile Python backend and package builder
+        run: python -m compileall -q backend scripts/build-artifact.py
+
+      - name: Scan source and Terraform for vulnerabilities, secrets, and misconfiguration
+        uses: aquasecurity/trivy-action@0.31.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Build the release artifact once
+        run: |
+          python scripts/build-artifact.py --output dist/application.zip --revision "${GITHUB_SHA}"
+          python -m zipfile -t dist/application.zip
+          (cd dist && sha256sum --check application.zip.sha256)
+
+      - name: Upload immutable release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy-dev:
+    name: Publish artifact to dev
+    needs: build-and-scan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the artifact produced by the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: dist
+
+      - name: Verify artifact checksum
+        run: cd dist && sha256sum --check application.zip.sha256
+
+      - name: Authenticate to AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-north-1' }}
+
+      - name: Publish immutable release to dev bucket
+        env:
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          aws sts get-caller-identity
+          aws s3 cp dist/application.zip "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip" --no-progress
+          aws s3 cp dist/application.zip.sha256 "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip.sha256" --no-progress
+
+  deploy-stage:
+    name: Promote the same artifact to stage
+    needs: deploy-dev
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: stage
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the artifact produced by the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: dist
+
+      - name: Verify artifact checksum
+        run: cd dist && sha256sum --check application.zip.sha256
+
+      - name: Authenticate to AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-north-1' }}
+
+      - name: Publish the same immutable release to stage bucket
+        env:
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          aws sts get-caller-identity
+          aws s3 cp dist/application.zip "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip" --no-progress
+          aws s3 cp dist/application.zip.sha256 "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip.sha256" --no-progress
+
+  deploy-prod:
+    name: Promote the same artifact to prod
+    needs: deploy-stage
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the artifact produced by the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: dist
+
+      - name: Verify artifact checksum
+        run: cd dist && sha256sum --check application.zip.sha256
+
+      - name: Authenticate to AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-north-1' }}
+
+      - name: Publish the same immutable release to prod bucket
+        env:
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          aws sts get-caller-identity
+          aws s3 cp dist/application.zip "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip" --no-progress
+          aws s3 cp dist/application.zip.sha256 "s3://${ARTIFACT_BUCKET}/releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/application.zip.sha256" --no-progress

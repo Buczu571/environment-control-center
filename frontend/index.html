@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c1421" />
+    <title>Environment Control Center</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Environment Control Center — strona główna">
+          <span class="brand-mark">E<span>C</span></span>
+          <span class="brand-copy"><strong>Control Center</strong><small>INFRASTRUCTURE</small></span>
+        </a>
+        <div class="side-label">WORKSPACE</div>
+        <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span> Przegląd</a>
+        <a class="nav-item" href="#environments"><span class="nav-icon">◈</span> Środowiska <span class="nav-count">3</span></a>
+        <div class="sidebar-bottom">
+          <div class="side-label">POŁĄCZENIE</div>
+          <div class="connection"><span class="pulse" id="connection-dot"></span><span id="connection-text">Sprawdzanie AWS…</span></div>
+          <div class="region-label">REGION AWS</div>
+          <div class="region-value"><span>⌖</span> eu-north-1</div>
+        </div>
+      </aside>
+
+      <main class="main-content" id="overview">
+        <header class="topbar">
+          <div class="breadcrumbs">Workspace <span>/</span> <strong>Przegląd</strong></div>
+          <div class="topbar-right"><span class="live-label"><i></i> LIVE STATUS</span><span class="avatar">T</span></div>
+        </header>
+
+        <section class="page-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> AWS INFRASTRUCTURE</div>
+            <h1>Centrum środowisk<span>.</span></h1>
+            <p class="subtitle">Status środowisk projektu i połączenia z Amazon S3.</p>
+          </div>
+          <button class="refresh-button" id="refresh-button"><span class="refresh-icon">↻</span> Odśwież status</button>
+        </section>
+
+        <section class="summary-grid" aria-label="Podsumowanie">
+          <article class="summary-card"><div class="summary-top"><span>ŚRODOWISKA</span><span class="card-icon icon-blue">◈</span></div><div class="summary-value" id="summary-total">—</div><div class="summary-note">skonfigurowane buckety S3</div></article>
+          <article class="summary-card"><div class="summary-top"><span>DOSTĘPNE</span><span class="card-icon icon-green">✓</span></div><div class="summary-value" id="summary-online">—<small> / 3</small></div><div class="summary-note">bucket odpowiada na zapytanie</div></article>
+          <article class="summary-card"><div class="summary-top"><span>WERSJONOWANIE</span><span class="card-icon icon-violet">⟳</span></div><div class="summary-value" id="summary-versioning">—<small> / 3</small></div><div class="summary-note">bucket z włączonym versioning</div></article>
+          <article class="summary-card"><div class="summary-top"><span>REGION</span><span class="card-icon icon-amber">⌖</span></div><div class="summary-value region-stat">eu-north-1</div><div class="summary-note">Europe (Stockholm)</div></article>
+        </section>
+
+        <section class="section-heading" id="environments">
+          <div><div class="eyebrow">ZASOBY AWS</div><h2>Twoje środowiska</h2></div>
+          <span class="updated-at" id="updated-at">Oczekiwanie na dane</span>
+        </section>
+
+        <section class="environment-grid" id="environment-list" aria-live="polite">
+          <div class="loading-card"><span class="loader"></span> Łączenie z AWS…</div>
+        </section>
+
+        <section class="info-strip">
+          <div class="info-icon">i</div>
+          <div><strong>Panel tylko odczytu</strong><p>Ta strona sprawdza dostępność bucketów oraz ich ustawienia. Nie zmienia danych ani konfiguracji w AWS.</p></div>
+          <span class="read-only-badge">READ ONLY</span>
+        </section>
+        <footer><span>ENVIRONMENT CONTROL CENTER</span><span>Projekt demonstracyjny · Terraform + AWS S3</span></footer>
+      </main>
+    </div>
+  </body>
+</html>
