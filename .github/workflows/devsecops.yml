@@ -71,13 +71,27 @@ jobs:
   deploy-dev:
     name: Publish artifact to dev
     needs: build-and-scan
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: dev
     permissions:
       contents: read
       id-token: write
     steps:
+      - name: Check deployment configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          if [[ -z "$AWS_ROLE_ARN" ]]; then
+            echo "::error::Set AWS_ROLE_ARN in the GitHub dev environment variables."
+            exit 1
+          fi
+          if [[ -z "$ARTIFACT_BUCKET" ]]; then
+            echo "::error::Set ARTIFACT_BUCKET in the GitHub dev environment variables."
+            exit 1
+          fi
+
       - name: Download the artifact produced by the build job
         uses: actions/download-artifact@v4
         with:
@@ -104,13 +118,27 @@ jobs:
   deploy-stage:
     name: Promote the same artifact to stage
     needs: deploy-dev
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: stage
     permissions:
       contents: read
       id-token: write
     steps:
+      - name: Check deployment configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          if [[ -z "$AWS_ROLE_ARN" ]]; then
+            echo "::error::Set AWS_ROLE_ARN in the GitHub stage environment variables."
+            exit 1
+          fi
+          if [[ -z "$ARTIFACT_BUCKET" ]]; then
+            echo "::error::Set ARTIFACT_BUCKET in the GitHub stage environment variables."
+            exit 1
+          fi
+
       - name: Download the artifact produced by the build job
         uses: actions/download-artifact@v4
         with:
@@ -137,13 +165,27 @@ jobs:
   deploy-prod:
     name: Promote the same artifact to prod
     needs: deploy-stage
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.AWS_ROLE_ARN != '' && vars.ARTIFACT_BUCKET != ''
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: prod
     permissions:
       contents: read
       id-token: write
     steps:
+      - name: Check deployment configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          if [[ -z "$AWS_ROLE_ARN" ]]; then
+            echo "::error::Set AWS_ROLE_ARN in the GitHub prod environment variables."
+            exit 1
+          fi
+          if [[ -z "$ARTIFACT_BUCKET" ]]; then
+            echo "::error::Set ARTIFACT_BUCKET in the GitHub prod environment variables."
+            exit 1
+          fi
+
       - name: Download the artifact produced by the build job
         uses: actions/download-artifact@v4
         with:
