@@ -62,12 +62,12 @@ Skrypt pobiera numer konta przez AWS CLI, a następnie dla każdej z trzech ról
 
 Test KMS sprawdza, czy domyślne szyfrowanie każdego bucketa wskazuje jego klucz. Następnie przyjmuje role środowiskowe i sprawdza, czy każda może wykonać `GenerateDataKey` i `Decrypt` na własnym kluczu oraz czy dostaje odmowę na pozostałych. Porównuje wynik odszyfrowania z wygenerowanymi danymi testowymi. Tymczasowy plik z ciphertext jest usuwany po wykonaniu testu.
 
-Ostatni zapisany wynik testu izolacji S3 to dziewięć `OK` dla dostępu do bucketów: trzy dozwolone próby własnego bucketa i sześć oczekiwanych odmów. Rozszerzenie testu o `head-object` dodano później i nie zostało jeszcze uruchomione. Test KMS przeszedł próbę własnego klucza, dwie odmowy dla każdej roli oraz kontrolę szyfrowania bucketów.
+Użytkownik potwierdził pomyślne wykonanie rozszerzonego `scripts/test-isolation.ps1`, obejmującego bucket-level i object-level checks. Wcześniejszy zapisany wynik bucket-level wynosił dziewięć `OK`: trzy dozwolone próby własnego bucketa i sześć oczekiwanych odmów. Test KMS przeszedł próbę własnego klucza, dwie odmowy dla każdej roli oraz kontrolę szyfrowania bucketów.
 
 ## Brakujące elementy względem tematu
 
 1. **DevSecOps:** workflow, skany, OIDC, artefakt oraz promocja tego samego ZIP-a przez wszystkie buckety zostały uruchomione pomyślnie. Run `46292833476` zakończył joby build/scan, dev, stage i prod sukcesem; GitHub zarejestrował akceptacje stage i prod. W S3 obiekty trafiają pod unikalny klucz zawierający commit i ID uruchomienia.
-2. **Test granic permission boundary:** test S3 sprawdza bucket i `GetObject` między środowiskami. Do osobnego wykazania pozostało ograniczenie wynikające z permission boundary (np. symulacją polityki IAM) oraz ewentualny bezpieczny test próby dodatkowej akcji.
+2. **Test permission boundary:** dodano `scripts/test-permission-boundary.ps1`. IAM Policy Simulator sprawdza, czy dodatkowa symulowana zgoda na `s3:DeleteObject` jest odrzucana przez istniejącą permission boundary. Test nie zmienia ról i nie kasuje obiektów; trzeba go jeszcze uruchomić z profilem, który ma `iam:SimulateCustomPolicy` i `iam:SimulatePrincipalPolicy`.
 3. **Zdalny stan Terraform:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej potrzebny jest zdalny backend z blokadą oraz kopią zapasową stanu.
 
 ## Monitoring AWS

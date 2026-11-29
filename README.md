@@ -55,6 +55,14 @@ Po wdrożeniu ról wykonaj w PowerShellu z katalogu głównego projektu:
 
 Skrypt przyjmuje każdą rolę i sprawdza dostęp do bucketów przez `head-bucket`. Następnie znajduje obiekt wydania pod `releases/` we własnym buckecie i wywołuje `head-object` dla tego samego klucza w trzech bucketach. Własny obiekt powinien być dostępny, a pozostałe powinny zwrócić odmowę. `head-object` sprawdza uprawnienie `s3:GetObject` bez pobierania treści obiektu. Skrypt nie zapisuje ani nie usuwa danych S3. Jeśli nie ma artefaktu pod `releases/`, test obiektów jest pominięty.
 
+Test permission boundary uruchom osobnym poleceniem:
+
+```powershell
+.\scripts\test-permission-boundary.ps1
+```
+
+Test używa IAM Policy Simulator. Dla każdej roli najpierw symuluje dodatkową politykę zezwalającą na `s3:DeleteObject`, a następnie sprawdza, czy przypięta permission boundary nadal odrzuca tę akcję. Symulacja nie dodaje polityki do roli i nie wykonuje kasowania. Profil AWS musi mieć `iam:SimulateCustomPolicy` oraz `iam:SimulatePrincipalPolicy`; ograniczenie SCP może blokować symulator.
+
 Testy KMS oraz domyślnego szyfrowania bucketów uruchom poleceniem:
 
 ```powershell
