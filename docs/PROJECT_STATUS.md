@@ -58,16 +58,16 @@ Skrypt pobiera numer konta przez AWS CLI, a następnie dla każdej z trzech ról
 | `stage` | dozwolone | oczekiwane `AccessDenied` |
 | `prod` | dozwolone | oczekiwane `AccessDenied` |
 
-`OK` oznacza, że wynik zgadza się z oczekiwaniem. Skrypt nie tworzy ani nie zapisuje obiektów. Na końcu przywraca wcześniejsze zmienne środowiskowe AWS. Test S3 nie sprawdza jeszcze operacji `GetObject`/`PutObject` ani samodzielnie nie dowodzi ograniczenia permission boundary.
+`OK` oznacza, że wynik zgadza się z oczekiwaniem. Skrypt nie zapisuje ani nie usuwa obiektów. Po sprawdzeniu bucketów wyszukuje klucz pod prefiksem `releases/` we własnym buckecie i używa `head-object` do testu dostępu do tego samego klucza we wszystkich trzech bucketach. `HeadObject` wymaga `s3:GetObject`, więc test potwierdza dostęp do obiektu bez tworzenia zmian w S3. Gdy brak artefaktu `releases/`, część obiektowa zostaje pominięta. Na końcu skrypt przywraca wcześniejsze zmienne środowiskowe AWS. Test nie dowodzi jeszcze osobno ograniczeń permission boundary.
 
 Test KMS sprawdza, czy domyślne szyfrowanie każdego bucketa wskazuje jego klucz. Następnie przyjmuje role środowiskowe i sprawdza, czy każda może wykonać `GenerateDataKey` i `Decrypt` na własnym kluczu oraz czy dostaje odmowę na pozostałych. Porównuje wynik odszyfrowania z wygenerowanymi danymi testowymi. Tymczasowy plik z ciphertext jest usuwany po wykonaniu testu.
 
-Ostatnie testy izolacji S3 zakończyły się dziewięcioma wynikami `OK`: trzy dozwolone próby własnego bucketa i sześć oczekiwanych odmów. Test KMS przeszedł próbę własnego klucza, dwie odmowy dla każdej roli oraz kontrolę szyfrowania bucketów.
+Ostatni zapisany wynik testu izolacji S3 to dziewięć `OK` dla dostępu do bucketów: trzy dozwolone próby własnego bucketa i sześć oczekiwanych odmów. Rozszerzenie testu o `head-object` dodano później i nie zostało jeszcze uruchomione. Test KMS przeszedł próbę własnego klucza, dwie odmowy dla każdej roli oraz kontrolę szyfrowania bucketów.
 
 ## Brakujące elementy względem tematu
 
-1. **Konfiguracja DevSecOps w GitHub:** workflow, budowanie jednego artefaktu, skany bezpieczeństwa, OIDC i promocja przez trzy buckety są przygotowane w `.github/workflows/devsecops.yml`, `scripts/build-artifact.py` i Terraform. Repozytorium `Buczu571/environment-control-center` istnieje, a kod jest opublikowany na `master`; `main`, `dev`, `stage`, `prod` wskazują obecnie na pusty commit początkowy. Workflow buduje z `main`/`master`, a promocję zatwierdzają środowiska GitHub, nie branche. Do uruchomienia brakuje wypchnięcia lokalnych poprawek workflow, skonfigurowania `terraform.tfvars`, wdrożenia trust OIDC w IAM oraz utworzenia środowisk i reviewerów stage/prod w GitHub. Pipeline nie był uruchamiany.
-2. **Rozszerzenie testów granic:** sprawdzić dostęp do obiektów (własny dostęp dozwolony, obcy zabroniony) i osobno wykazać ograniczenie permission boundary.
+1. **DevSecOps:** workflow, skany, OIDC, artefakt oraz promocja tego samego ZIP-a przez wszystkie buckety zostały uruchomione pomyślnie. Run `46292833476` zakończył joby build/scan, dev, stage i prod sukcesem; GitHub zarejestrował akceptacje stage i prod. W S3 obiekty trafiają pod unikalny klucz zawierający commit i ID uruchomienia.
+2. **Test granic permission boundary:** test S3 sprawdza bucket i `GetObject` między środowiskami. Do osobnego wykazania pozostało ograniczenie wynikające z permission boundary (np. symulacją polityki IAM) oraz ewentualny bezpieczny test próby dodatkowej akcji.
 3. **Zdalny stan Terraform:** obecny stan jest lokalny i pomijany przez Git. Do pracy zespołowej potrzebny jest zdalny backend z blokadą oraz kopią zapasową stanu.
 
 ## Monitoring AWS

@@ -53,7 +53,7 @@ Po wdrożeniu ról wykonaj w PowerShellu z katalogu głównego projektu:
 .\scripts\test-isolation.ps1
 ```
 
-Skrypt przyjmuje każdą rolę i sprawdza, czy widzi wyłącznie swój bucket. Nie zapisuje danych w S3.
+Skrypt przyjmuje każdą rolę i sprawdza dostęp do bucketów przez `head-bucket`. Następnie znajduje obiekt wydania pod `releases/` we własnym buckecie i wywołuje `head-object` dla tego samego klucza w trzech bucketach. Własny obiekt powinien być dostępny, a pozostałe powinny zwrócić odmowę. `head-object` sprawdza uprawnienie `s3:GetObject` bez pobierania treści obiektu. Skrypt nie zapisuje ani nie usuwa danych S3. Jeśli nie ma artefaktu pod `releases/`, test obiektów jest pominięty.
 
 Testy KMS oraz domyślnego szyfrowania bucketów uruchom poleceniem:
 
@@ -85,21 +85,21 @@ Test z `-Run` wysyła wartość `1` do 12 metryk dashboardów, czeka na stan `AL
 
 Workflow `.github/workflows/devsecops.yml` uruchamia się po pushu do `main` lub `master` albo ręcznie. Bramki sprawdzają format i poprawność Terraform, składnię Pythona oraz skanują repozytorium Trivy pod kątem podatności, sekretów i błędnej konfiguracji o wysokiej lub krytycznej wadze. Po przejściu bramek skrypt `scripts/build-artifact.py` tworzy jeden ZIP aplikacji i jego SHA-256.
 
-Pipeline używa branchy `main` lub `master` jako źródła kodu. Branch `dev`/`stage`/`prod` nie jest mechanizmem zatwierdzania promocji — tę rolę pełnią osobne środowiska GitHub o nazwach `dev`, `stage`, `prod`, z ochroną ustawioną w GitHub Settings. Utworzone obecnie branche `dev`, `stage`, `prod` bazują na pustym commicie początkowym; projekt znajduje się na `master`.
+Pipeline używa `master` jako źródłowej gałęzi kodu. Branche `dev`/`stage`/`prod` nie sterują akceptacją promocji — robią to osobne środowiska GitHub o tych samych nazwach. Repozytorium ma `master` jako domyślną gałąź, żeby workflow z `workflow_dispatch` był dostępny z Actions.
 
-Kolejne joby pobierają ten sam artefakt GitHub i publikują go pod kluczem `releases/<commit SHA>/<run-id>-<attempt>/application.zip` najpierw do bucketa dev, później stage, a na końcu prod. Każde uruchomienie ma własną ścieżkę, a S3 versioning chroni historię obiektów. Stage i prod powinny wymagać zatwierdzenia w ustawieniach środowisk GitHub. To promocja paczki źródłowej do bucketów S3; obecny backend panelu nadal jest lokalnym serwerem Pythona i pipeline nie wdraża go jako aplikacji działającej w AWS.
+Kolejne joby pobierają ten sam artefakt GitHub i publikują go pod kluczem `releases/<commit SHA>/<run-id>-<attempt>/application.zip` najpierw do bucketa dev, później stage, a na końcu prod. Każde uruchomienie ma własną ścieżkę, a S3 versioning chroni historię obiektów. Stage i prod mają wymagane akceptacje. Run `46292833476` przeszedł wszystkie cztery joby. To promocja paczki źródłowej do bucketów S3; obecny backend panelu nadal jest lokalnym serwerem Pythona i pipeline nie wdraża go jako aplikacji działającej w AWS.
 
 ### Konfiguracja wymagana przed pierwszym wdrożeniem
 
-Repozytorium publiczne `Buczu571/environment-control-center` istnieje. Kod projektu jest na `master`, natomiast domyślny `main` zawiera na razie tylko `.gitattributes`. Workflow obsługuje oba branche. Przed pierwszym wdrożeniem:
+Repozytorium publiczne `Buczu571/environment-control-center` i OIDC są skonfigurowane. Wartości ról/bucketów są zapisane w GitHub Environments, a workflow przechodzi pełną promocję. Przy odtworzeniu konfiguracji:
 
 1. Skopiuj `terraform/terraform.tfvars.example` jako `terraform/terraform.tfvars`. Plik przykładowy zawiera nazwę i numeryczne ID tego repozytorium.
-2. Wykonaj `terraform plan`, sprawdź zmianę trust policy trzech ról środowiskowych i utworzenie dostawcy GitHub OIDC, a następnie `terraform apply`. Jeśli organizacyjna SCP odmówi `iam:CreateOpenIDConnectProvider` albo aktualizacji trust policy, wymagana będzie zmiana SCP przez administratora organizacji.
+2. Dostawca GitHub OIDC i trust policy trzech ról środowiskowych zostały wdrożone przez Terraform. Dla nowego konta sprawdź plan przed zastosowaniem; organizacyjna SCP może odmówić `iam:CreateOpenIDConnectProvider` albo aktualizacji trust policy.
 3. W GitHub → Settings → Environments utwórz środowiska `dev`, `stage`, `prod`. Dla stage i prod ustaw wymaganych reviewerów.
 4. W każdym środowisku ustaw zmienne (nie sekrety): `AWS_ROLE_ARN` (odpowiedni ARN z `terraform output environment_role_arns`), `AWS_REGION=eu-north-1` i `ARTIFACT_BUCKET` z nazwą odpowiadającego bucketa.
-5. Push do `main` lub `master` uruchomi bramki budowania i skanowania. Publikacja danego środowiska jest pomijana, dopóki nie ustawisz w nim zmiennych `AWS_ROLE_ARN` i `ARTIFACT_BUCKET`. Stage i prod zatrzymają się do ręcznej akceptacji skonfigurowanej w GitHub.
+5. Push do `master` uruchamia bramki budowania i skanowania. Potem workflow publikuje artefakt po sprawdzeniu zmiennych środowiska. Stage i prod czekają na akceptację ustawioną w GitHub.
 
-Połączenie używa GitHub OIDC i nie wymaga długowiecznych kluczy AWS w GitHub. Trust jest ograniczony do repozytorium i nazw środowisk GitHub. OIDC i środowiska GitHub nie są jeszcze skonfigurowane, a ostatnie lokalne poprawki workflow nie zostały jeszcze wypchnięte. Dostępność wymaganych reviewerów dla prywatnego repozytorium zależy od planu GitHub; GitHub Free/Pro/Team udostępniają tę ochronę tylko repozytoriom publicznym.
+Połączenie używa GitHub OIDC i nie wymaga długowiecznych kluczy AWS w GitHub. Trust jest ograniczony do repozytorium i nazw środowisk GitHub. Zmienne `AWS_ROLE_ARN` i `ARTIFACT_BUCKET` są weryfikowane już po przypisaniu runnera do środowiska, bo zmienne poziomu Environment nie są dostępne na wcześniejszym etapie oceny warunku joba. GitHub Environments i zatwierdzenia są skonfigurowane dla publicznego repozytorium.
 
 ## Stan Terraform
 

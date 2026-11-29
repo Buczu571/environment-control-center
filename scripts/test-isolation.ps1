@@ -78,6 +78,43 @@ try {
       $color = if ($result -eq "OK") { "Green" } else { "Red" }
       Write-Host ("  {0,-6} {1,-12} {2}" -f $target, $access, $result) -ForegroundColor $color
     }
+
+    $ownBucket = "environment-control-${environment}-t5-15-5712"
+    $keyProbe = Invoke-AwsProbe @(
+      "s3api", "list-objects-v2", "--region", $Region, "--bucket", $ownBucket,
+      "--prefix", "releases/", "--query", "Contents[0].Key", "--output", "text"
+    )
+    $objectKey = $keyProbe.Output.Trim()
+
+    if ($keyProbe.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($objectKey) -or $objectKey -eq "None") {
+      Write-Host "  Object checks SKIPPED: no release artifact found in the role's own bucket." -ForegroundColor Yellow
+      continue
+    }
+
+    Write-Host "  Role $environment - expected object access to the same release key only:"
+    foreach ($target in $environments) {
+      $bucket = "environment-control-${target}-t5-15-5712"
+      $probe = Invoke-AwsProbe @(
+        "s3api", "head-object", "--region", $Region, "--bucket", $bucket, "--key", $objectKey
+      )
+      $response = $probe.Output
+      $exitCode = $probe.ExitCode
+      $allowed = ($exitCode -eq 0)
+      $expected = ($target -eq $environment)
+      $isAccessDenied = ($response -match "AccessDenied|Forbidden|\b403\b")
+      $result = if ($exitCode -eq 0 -and $expected) {
+        "OK"
+      } elseif ($exitCode -ne 0 -and -not $expected -and $isAccessDenied) {
+        "OK"
+      } elseif ($exitCode -ne 0 -and -not $isAccessDenied) {
+        "TEST ERROR: $($response.Trim())"
+      } else {
+        "UNEXPECTED RESULT"
+      }
+      $access = if ($allowed) { "ALLOWED" } elseif ($isAccessDenied) { "DENIED" } else { "ERROR" }
+      $color = if ($result -eq "OK") { "Green" } else { "Red" }
+      Write-Host ("  {0,-6} {1,-12} {2}" -f $target, $access, $result) -ForegroundColor $color
+    }
   }
 }
 finally {
